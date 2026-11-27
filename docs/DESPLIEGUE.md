@@ -45,21 +45,31 @@ Para la API en Vercel se usa el `DATABASE_URL` de `.env.neon` (el *pooled*, con 
 > `db/01_schema.sql` y después `db/02_seed.sql`. El seed crea el admin de desarrollo (`admin@fitoprice.local` / `admin1234`):
 > cambia esa contraseña o crea otro admin antes de publicar.
 
-## 2. Fotos en Cloudflare R2
+## 2. Fotos en Cloudflare R2 ✅ hecho
+
+Bucket `fitoprice` con la URL pública `r2.dev` activada, token limitado a ese bucket y las fotos de Neon ya copiadas.
+Las variables `R2_*` están en `FitoPrice-backend/.env` (no se suben a git); son las mismas que hay que poner en Vercel.
+
+> Comprobar o activar la URL pública desde la terminal, con la CLI de Cloudflare (`npm i -g cf`, `cf auth login`):
+> `cf r2 buckets domains managed get fitoprice` y `cf r2 buckets domains managed update fitoprice --enabled`.
+> Si una foto de `pub-….r2.dev` da **401 Unauthorized**, es que esa URL pública está desactivada.
+
+Cómo se hizo, por si hay que repetirlo:
 
 1. En el panel de [Cloudflare](https://dash.cloudflare.com), *R2 Object Storage* (hay que activar R2; pide una tarjeta,
    pero el plan gratuito no cobra hasta 10 GB y 1 millón de escrituras al mes).
-2. *Create bucket*: nombre `fitoprice-fotos`, ubicación automática o *Europe*.
+2. *Create bucket*: nombre `fitoprice`, ubicación automática o *Europe*.
 3. En el bucket, *Settings > Public access > R2.dev subdomain > Allow*. Copia la URL pública (`https://pub-xxxx.r2.dev`).
    (Con un dominio propio en Cloudflare puedes usar *Custom domains* en su lugar.)
-4. *R2 > Manage API tokens > Create API token*: permiso **Object Read & Write**, solo para el bucket `fitoprice-fotos`.
+4. En la página general de R2 (no la del bucket), *Manage API tokens > Create Account API token*
+   (`https://dash.cloudflare.com/<account-id>/r2/api-tokens`): permiso **Object Read & Write**, solo para el bucket `fitoprice`.
    Copia el *Access Key ID* y el *Secret Access Key* (el secreto solo se ve una vez) y el *Account ID*.
 5. En `FitoPrice-backend/.env`:
    ```
    R2_ACCOUNT_ID=...
    R2_ACCESS_KEY_ID=...
    R2_SECRET_ACCESS_KEY=...
-   R2_BUCKET=fitoprice-fotos
+   R2_BUCKET=fitoprice
    R2_PUBLIC_URL=https://pub-xxxx.r2.dev
    ```
 6. Copia a R2 las fotos de los productos que ya hay en Neon (con la conexión de `.env.neon` solo para este comando):
