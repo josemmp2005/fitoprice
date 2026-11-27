@@ -47,7 +47,8 @@ Para la API en Vercel se usa el `DATABASE_URL` de `.env.neon` (el *pooled*, con 
 
 ## 2. Fotos en Cloudflare R2 ✅ hecho
 
-Bucket `fitoprice` con la URL pública `r2.dev` activada, token limitado a ese bucket y las fotos de Neon ya copiadas.
+Bucket `fitoprice` con la URL pública `r2.dev` activada, token limitado a ese bucket y las fotos de Neon ya copiadas
+en **WebP** (máximo 800 px de lado; la API convierte con `sharp` cada foto nueva antes de subirla).
 Las variables `R2_*` están en `FitoPrice-backend/.env` (no se suben a git); son las mismas que hay que poner en Vercel.
 
 > Comprobar o activar la URL pública desde la terminal, con la CLI de Cloudflare (`npm i -g cf`, `cf auth login`):
@@ -76,9 +77,26 @@ Cómo se hizo, por si hay que repetirlo:
    ```bash
    node --env-file=.env.neon scripts/images.js
    ```
-   A partir de aquí, cada producto nuevo copia su foto al importarse.
+   A partir de aquí, cada producto nuevo copia su foto al importarse. El mismo comando pasa a WebP las fotos
+   que estuvieran en R2 en otro formato y borra el original.
 
-## 3. API en Vercel
+## 3. API en Vercel ✅ hecho
+
+API en producción: **https://fitoprice-backend.vercel.app** (proyecto `fitoprice-backend` de Vercel, conectado a GitHub
+con rama de producción `main`).
+
+- Las variables de producción están en `FitoPrice-backend/.env.production` (ignorado por git), con `JWT_SECRET` y
+  `SCRAPER_API_KEY` nuevos, distintos de los de desarrollo. Las secretas están en Vercel como *Sensitive*: no se pueden
+  volver a leer desde Vercel, así que ese archivo es la copia.
+- Desplegar desde el equipo (lo que haya en la carpeta, sin pasar por `main`), con la CLI de Vercel (`npm i -g vercel`, `vercel login`):
+  ```bash
+  vercel link --yes --project fitoprice-backend    # una vez; crea .vercel/ (ignorado)
+  vercel deploy --prod
+  ```
+- Cargar o cambiar una variable sin que se vea en pantalla: `printf '%s' "$VALOR" | vercel env add NOMBRE production --sensitive --force`.
+- Quedan en el proyecto `SUPABASE_URL`, `SUPABASE_KEY` y `PORT` de la versión antigua; la API ya no las usa.
+
+Cómo se configura desde cero:
 
 1. En [vercel.com](https://vercel.com), *Add New > Project* e importa `fitoprice-backend`.
    - *Framework Preset*: Other. Sin *Build Command* ni *Output Directory*.
@@ -100,7 +118,22 @@ Detalles en el README del backend: `vercel.json` (región `fra1`, 60 s por petic
 y conexiones a Neon (`pg` con `attachDatabasePool`, lo que recomienda Neon para Vercel con Fluid compute, que viene activado
 por defecto en los proyectos nuevos).
 
-## 4. Frontend en Netlify
+## 4. Frontend en Netlify ✅ hecho
+
+Web en producción: **https://fitoprice.netlify.app** (sitio `fitoprice`, conectado a GitHub con la rama `main`),
+con `VITE_API_URL=https://fitoprice-backend.vercel.app` en sus variables.
+
+Desplegar desde el equipo con la CLI de Netlify (`npm i -g netlify-cli`, `netlify login`), desde `fitoprice-frontend`:
+
+```powershell
+netlify link --name fitoprice                       # una vez; crea .netlify/ (ignorado)
+$env:VITE_API_URL = "https://fitoprice-backend.vercel.app"; npm run build
+netlify deploy --prod --dir dist --no-build
+```
+
+Vite mete `VITE_API_URL` en el código al compilar: sin esa variable, la web compilada llamaría a `localhost:3000`.
+
+Cómo se configura desde cero:
 
 1. En [netlify.com](https://app.netlify.com), *Add new site > Import an existing project* con `fitoprice-frontend`
    (o en el sitio que ya existe, *Site configuration > Build & deploy*, rama `main`).
@@ -126,6 +159,9 @@ por defecto en los proyectos nuevos).
 
 El trabajo está en `develop` en los tres repositorios de código. Vercel, Netlify y los horarios de GitHub Actions
 usan `main`: fusiona `develop` en `main` (por ejemplo con un pull request) para publicar.
+
+La primera versión publicada (API y web) se desplegó con las CLI desde `develop`. Mientras `main` no tenga esos
+cambios, **un push a `main` volvería a publicar la versión antigua**: fusiona `develop` en `main` antes de tocar `main`.
 
 ## Comprobaciones tras desplegar
 
