@@ -18,24 +18,28 @@ Los pasos que copian datos se hacen desde el equipo local, con el backend arranc
 
 ---
 
-## 1. Base de datos en Neon
+## 1. Base de datos en Neon ✅ hecho
 
-1. Crea una cuenta en [neon.tech](https://neon.tech) y un proyecto **en la región AWS Europe Central (Frankfurt, `eu-central-1`)**,
-   la más cercana a la función de Vercel (`fra1`).
-2. En *Connect* copia dos cadenas de conexión de la base de datos `neondb`:
-   - **Directa** (sin `-pooler` en el host): para copiar los datos.
-   - **Pooled** (con `-pooler`): para la API en Vercel.
-3. En `FitoPrice-backend/.env` añade la directa:
-   ```
-   NEON_DATABASE_URL=postgresql://...@ep-xxxx.eu-central-1.aws.neon.tech/neondb?sslmode=require
-   ```
-4. Copia la base de datos local (esquema, datos, histórico de precios y registro oficial):
-   ```bash
-   cd FitoPrice-backend
-   npm run db:neon
-   ```
-   Usa `pg_dump` y `psql` del contenedor `fitoprice-db`. La base de datos de Neon tiene que estar vacía.
-   Ocupa unos 12 MB.
+Proyecto de Neon en **AWS Europe Central (Frankfurt, `eu-central-1`)**, la región más cercana a la función de Vercel (`fra1`),
+rama `production`. Los datos locales (621 productos, histórico de precios y registro oficial) ya están copiados.
+
+Cómo se hizo, por si hay que repetirlo (desde `FitoPrice-backend`, con la CLI de Neon: `npm i -g neon` y `neon login`):
+
+```bash
+neon init -y --org-id <org> --project-id <proyecto> --branch production --services postgres   # crea neon.ts y .neon
+neon deploy --no-env-pull              # aplica neon.ts
+neon env pull --file .env.neon         # DATABASE_URL (pooled) y DATABASE_URL_UNPOOLED (directa)
+npm run db:neon -- --check             # la base de Neon tiene que tener 0 tablas
+npm run db:neon                        # copia la base local con pg_dump/psql del contenedor fitoprice-db
+```
+
+> `neon init` y `neon deploy` escriben por defecto en `.env`. Las variables de Neon se guardan en `.env.neon`
+> para que la API local siga usando el PostgreSQL de Docker; si acaban en `.env`, devuelve `DATABASE_URL` a la cadena local.
+
+Para la API en Vercel se usa el `DATABASE_URL` de `.env.neon` (el *pooled*, con `-pooler` en el host).
+
+> **Antes de publicar:** la base de datos copiada incluye el admin de desarrollo (`admin@fitoprice.local` / `admin1234`).
+> Cambia su contraseña o crea otro admin y borra ese.
 
 > Para empezar con una base vacía en vez de copiar la local, ejecuta en el *SQL Editor* de Neon
 > `db/01_schema.sql` y después `db/02_seed.sql`. El seed crea el admin de desarrollo (`admin@fitoprice.local` / `admin1234`):
@@ -58,10 +62,9 @@ Los pasos que copian datos se hacen desde el equipo local, con el backend arranc
    R2_BUCKET=fitoprice-fotos
    R2_PUBLIC_URL=https://pub-xxxx.r2.dev
    ```
-6. Copia a R2 las fotos de los productos que ya hay en Neon (apuntando la API a Neon solo para este comando):
+6. Copia a R2 las fotos de los productos que ya hay en Neon (con la conexión de `.env.neon` solo para este comando):
    ```bash
-   # PowerShell
-   $env:DATABASE_URL = "<cadena directa de Neon>"; npm run images; Remove-Item Env:DATABASE_URL
+   node --env-file=.env.neon scripts/images.js
    ```
    A partir de aquí, cada producto nuevo copia su foto al importarse.
 
@@ -74,7 +77,7 @@ Los pasos que copian datos se hacen desde el equipo local, con el backend arranc
 
    | Variable | Valor |
    |---|---|
-   | `DATABASE_URL` | cadena **pooled** de Neon |
+   | `DATABASE_URL` | el `DATABASE_URL` de `FitoPrice-backend/.env.neon` (cadena **pooled** de Neon) |
    | `JWT_SECRET` | cadena larga y aleatoria (no la de desarrollo) |
    | `SCRAPER_API_KEY` | otra cadena larga y aleatoria; la usará GitHub Actions |
    | `CORS_ORIGINS` | `https://fitoprice.netlify.app` (y `http://localhost:5173` si quieres usar el frontend local contra producción) |
@@ -84,7 +87,8 @@ Los pasos que copian datos se hacen desde el equipo local, con el backend arranc
 3. *Deploy*. Comprueba `https://<tu-api>.vercel.app/` → `{"status":"ok"}` y `/products/all` → la lista de productos.
 
 Detalles en el README del backend: `vercel.json` (región `fra1`, 60 s por petición), límite de 4,5 MB por petición
-y conexiones a Neon.
+y conexiones a Neon (`pg` con `attachDatabasePool`, lo que recomienda Neon para Vercel con Fluid compute, que viene activado
+por defecto en los proyectos nuevos).
 
 ## 4. Frontend en Netlify
 
