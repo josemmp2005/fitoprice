@@ -157,11 +157,12 @@ Cómo se configura desde cero:
 
 ## Ramas
 
-El trabajo está en `develop` en los tres repositorios de código. Vercel, Netlify y los horarios de GitHub Actions
-usan `main`: fusiona `develop` en `main` (por ejemplo con un pull request) para publicar.
+Se trabaja en `develop`. Vercel, Netlify y los horarios de GitHub Actions usan `main`: al fusionar `develop` en `main`
+(por ejemplo con un pull request), Vercel vuelve a desplegar la API y Netlify compila y publica la web solos, en menos de un minuto.
+Netlify también publica `develop` como *branch deploy* (`https://develop--fitoprice.netlify.app`), útil para probar antes de fusionar.
 
-La primera versión publicada (API y web) se desplegó con las CLI desde `develop`. Mientras `main` no tenga esos
-cambios, **un push a `main` volvería a publicar la versión antigua**: fusiona `develop` en `main` antes de tocar `main`.
+`main` y `develop` están igualados en los cuatro repositorios desde el 27/11/2026. En este repositorio de documentación
+`main` tenía un historial propio (creado desde GitHub), así que se fusionó con `--allow-unrelated-histories`.
 
 ## Comprobaciones tras desplegar
 
