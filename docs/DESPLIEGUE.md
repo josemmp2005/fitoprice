@@ -1,0 +1,132 @@
+# Despliegue de FitoPrice
+
+Todo en planes gratuitos:
+
+| Pieza | Servicio | Repositorio |
+|---|---|---|
+| Base de datos | **Neon** (PostgreSQL, 0,5 GB) | — |
+| Fotos de los productos | **Cloudflare R2** (10 GB) | — |
+| API | **Vercel** (función serverless) | [fitoprice-backend](https://github.com/josemmp2005/fitoprice-backend) |
+| Frontend | **Netlify** | [fitoprice-frontend](https://github.com/josemmp2005/fitoprice-frontend) |
+| Scraping | **GitHub Actions** con n8n | [fitoprice-scraping](https://github.com/josemmp2005/fitoprice-scraping) |
+
+Orden: Neon y R2 primero (la API los necesita), luego la API, el frontend y por último n8n.
+Los pasos que copian datos se hacen desde el equipo local, con el backend arrancado en Docker.
+
+> Las claves (cadenas de conexión, claves de R2, `JWT_SECRET`, `SCRAPER_API_KEY`) van solo en `.env`
+> y en los paneles de Vercel, Netlify y GitHub. Nunca en el código ni en un commit.
+
+---
+
+## 1. Base de datos en Neon
+
+1. Crea una cuenta en [neon.tech](https://neon.tech) y un proyecto **en la región AWS Europe Central (Frankfurt, `eu-central-1`)**,
+   la más cercana a la función de Vercel (`fra1`).
+2. En *Connect* copia dos cadenas de conexión de la base de datos `neondb`:
+   - **Directa** (sin `-pooler` en el host): para copiar los datos.
+   - **Pooled** (con `-pooler`): para la API en Vercel.
+3. En `FitoPrice-backend/.env` añade la directa:
+   ```
+   NEON_DATABASE_URL=postgresql://...@ep-xxxx.eu-central-1.aws.neon.tech/neondb?sslmode=require
+   ```
+4. Copia la base de datos local (esquema, datos, histórico de precios y registro oficial):
+   ```bash
+   cd FitoPrice-backend
+   npm run db:neon
+   ```
+   Usa `pg_dump` y `psql` del contenedor `fitoprice-db`. La base de datos de Neon tiene que estar vacía.
+   Ocupa unos 12 MB.
+
+> Para empezar con una base vacía en vez de copiar la local, ejecuta en el *SQL Editor* de Neon
+> `db/01_schema.sql` y después `db/02_seed.sql`. El seed crea el admin de desarrollo (`admin@fitoprice.local` / `admin1234`):
+> cambia esa contraseña o crea otro admin antes de publicar.
+
+## 2. Fotos en Cloudflare R2
+
+1. En el panel de [Cloudflare](https://dash.cloudflare.com), *R2 Object Storage* (hay que activar R2; pide una tarjeta,
+   pero el plan gratuito no cobra hasta 10 GB y 1 millón de escrituras al mes).
+2. *Create bucket*: nombre `fitoprice-fotos`, ubicación automática o *Europe*.
+3. En el bucket, *Settings > Public access > R2.dev subdomain > Allow*. Copia la URL pública (`https://pub-xxxx.r2.dev`).
+   (Con un dominio propio en Cloudflare puedes usar *Custom domains* en su lugar.)
+4. *R2 > Manage API tokens > Create API token*: permiso **Object Read & Write**, solo para el bucket `fitoprice-fotos`.
+   Copia el *Access Key ID* y el *Secret Access Key* (el secreto solo se ve una vez) y el *Account ID*.
+5. En `FitoPrice-backend/.env`:
+   ```
+   R2_ACCOUNT_ID=...
+   R2_ACCESS_KEY_ID=...
+   R2_SECRET_ACCESS_KEY=...
+   R2_BUCKET=fitoprice-fotos
+   R2_PUBLIC_URL=https://pub-xxxx.r2.dev
+   ```
+6. Copia a R2 las fotos de los productos que ya hay en Neon (apuntando la API a Neon solo para este comando):
+   ```bash
+   # PowerShell
+   $env:DATABASE_URL = "<cadena directa de Neon>"; npm run images; Remove-Item Env:DATABASE_URL
+   ```
+   A partir de aquí, cada producto nuevo copia su foto al importarse.
+
+## 3. API en Vercel
+
+1. En [vercel.com](https://vercel.com), *Add New > Project* e importa `fitoprice-backend`.
+   - *Framework Preset*: Other. Sin *Build Command* ni *Output Directory*.
+   - *Production Branch* (en *Settings > Git*): `main`.
+2. *Settings > Environment Variables* (entorno *Production*):
+
+   | Variable | Valor |
+   |---|---|
+   | `DATABASE_URL` | cadena **pooled** de Neon |
+   | `JWT_SECRET` | cadena larga y aleatoria (no la de desarrollo) |
+   | `SCRAPER_API_KEY` | otra cadena larga y aleatoria; la usará GitHub Actions |
+   | `CORS_ORIGINS` | `https://fitoprice.netlify.app` (y `http://localhost:5173` si quieres usar el frontend local contra producción) |
+   | `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_URL` | los del paso 2 |
+
+   Para generar una cadena aleatoria: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
+3. *Deploy*. Comprueba `https://<tu-api>.vercel.app/` → `{"status":"ok"}` y `/products/all` → la lista de productos.
+
+Detalles en el README del backend: `vercel.json` (región `fra1`, 60 s por petición), límite de 4,5 MB por petición
+y conexiones a Neon.
+
+## 4. Frontend en Netlify
+
+1. En [netlify.com](https://app.netlify.com), *Add new site > Import an existing project* con `fitoprice-frontend`
+   (o en el sitio que ya existe, *Site configuration > Build & deploy*, rama `main`).
+   `netlify.toml` ya indica el comando (`npm run build`) y la carpeta (`dist`).
+2. *Site configuration > Environment variables*: `VITE_API_URL=https://<tu-api>.vercel.app` (sin barra final).
+3. *Deploy*. Si la URL del sitio no es `fitoprice.netlify.app`, añádela a `CORS_ORIGINS` en Vercel y vuelve a desplegar la API.
+
+## 5. Scraping con GitHub Actions
+
+1. En GitHub, repositorio `fitoprice-scraping`, *Settings > Secrets and variables > Actions*:
+
+   | Secreto | Valor |
+   |---|---|
+   | `FITOPRICE_API_URL` | `https://<tu-api>.vercel.app` |
+   | `FITOPRICE_API_KEY` | el `SCRAPER_API_KEY` de Vercel |
+
+2. *Actions > n8n > Run workflow* con `FitoPriceScraper` para probarlo. Debe terminar en verde con
+   "FitoPriceScraper terminado correctamente" y la web enseñará una lectura nueva.
+3. A partir de ahí se ejecuta solo: precios cada día a las 5:00 UTC y registro oficial los sábados.
+   Los horarios solo funcionan desde la rama `main`.
+
+## Ramas
+
+El trabajo está en `develop` en los tres repositorios de código. Vercel, Netlify y los horarios de GitHub Actions
+usan `main`: fusiona `develop` en `main` (por ejemplo con un pull request) para publicar.
+
+## Comprobaciones tras desplegar
+
+- [ ] `https://<tu-api>.vercel.app/products/all` devuelve los productos.
+- [ ] La web de Netlify carga el catálogo y las fichas (también al abrir un enlace directo a `/product?id=…`).
+- [ ] Las fotos salen de `pub-xxxx.r2.dev` (clic derecho en una foto > abrir imagen).
+- [ ] El login de administrador (`/login/admin`) funciona y el panel guarda cambios.
+- [ ] La ejecución manual de *Actions > n8n* termina en verde.
+
+## Costes y límites de los planes gratuitos
+
+| Servicio | Límite | Uso de FitoPrice |
+|---|---|---|
+| Neon | 0,5 GB de datos; la base se suspende tras 5 min sin uso y tarda ~1 s en despertar | ~12 MB; crece unos kB por lectura |
+| Cloudflare R2 | 10 GB, 1 M escrituras y 10 M lecturas al mes; sin coste de salida | ~600 fotos de decenas de kB |
+| Vercel (Hobby) | Peticiones de hasta 4,5 MB y 60 s; uso no comercial | Una lectura diaria de ~200 kB |
+| Netlify | 100 GB de tráfico al mes | Web estática pequeña |
+| GitHub Actions | Gratis en repositorios públicos (2.000 min/mes en privados) | ~2 min al día |
