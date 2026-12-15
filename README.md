@@ -25,7 +25,7 @@ FitoPrice nació como una plataforma experimental, con la misión de aportar tra
 -  **Calculadora del coste del tratamiento**: producto necesario, envases y coste por hectárea
 -  **Alternativas** con la misma materia activa
 -  **Seguir precios** sin cuenta ("Tus productos", guardado en el navegador) y ver qué ha cambiado
--  **Scraping automatizado** con n8n: precios cada día y registro oficial cada semana
+-  **Scraping automatizado** con n8n: precios cada mes y registro oficial cada semana
 -  **Panel de administración** (acceso oculto) con control de empresas, productos y fuentes de datos
 -  **Interfaz propia** con React, Tailwind y shadcn/ui, modo oscuro, skeletons y animaciones
 -  **API propia con Express y PostgreSQL** (autenticación JWT, productos, precios, registro y configuración del scraping)
@@ -46,7 +46,7 @@ FitoPrice nació como una plataforma experimental, con la misión de aportar tra
 ## Arquitectura
 
 ```
-                 ┌──────────────── GitHub Actions (cada día / cada sábado) ───────────────┐
+                 ┌──────────────── GitHub Actions (cada mes / cada sábado) ───────────────┐
                  │  n8n: lee las tiendas y el registro del Ministerio                     │
                  └───────────────────────────────┬────────────────────────────────────────┘
                                                  │ X-API-Key
