@@ -152,7 +152,7 @@ Cómo se configura desde cero:
 
 2. *Actions > n8n > Run workflow* con `FitoPriceScraper` para probarlo. Debe terminar en verde con
    "FitoPriceScraper terminado correctamente" y la web enseñará una lectura nueva.
-3. A partir de ahí se ejecuta solo: precios cada día a las 5:00 UTC y registro oficial los sábados.
+3. A partir de ahí se ejecuta solo: precios el día 1 de cada mes a las 5:17 UTC y registro oficial los sábados.
    Los horarios solo funcionan desde la rama `main`.
 
 ## Ramas
@@ -178,6 +178,6 @@ Netlify también publica `develop` como *branch deploy* (`https://develop--fitop
 |---|---|---|
 | Neon | 0,5 GB de datos; la base se suspende tras 5 min sin uso y tarda ~1 s en despertar | ~12 MB; crece unos kB por lectura |
 | Cloudflare R2 | 10 GB, 1 M escrituras y 10 M lecturas al mes; sin coste de salida | ~600 fotos de decenas de kB |
-| Vercel (Hobby) | Peticiones de hasta 4,5 MB y 60 s; uso no comercial | Una lectura diaria de ~200 kB |
+| Vercel (Hobby) | Peticiones de hasta 4,5 MB y 60 s; uso no comercial | Una lectura mensual de ~200 kB |
 | Netlify | 100 GB de tráfico al mes | Web estática pequeña |
-| GitHub Actions | Gratis en repositorios públicos (2.000 min/mes en privados) | ~2 min al día |
+| GitHub Actions | Gratis en repositorios públicos (2.000 min/mes en privados) | ~2 min por ejecución |
